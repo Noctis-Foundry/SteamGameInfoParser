@@ -60,6 +60,8 @@ public class GetSteamAppList : IDisposable
                 return;
             }
         }
+        
+        Console.WriteLine("Parsing app id list completed");
     }
 
     private RootShort? CreateRootShortFromJson(string json)

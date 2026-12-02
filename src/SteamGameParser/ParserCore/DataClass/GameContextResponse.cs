@@ -2,13 +2,10 @@ namespace SteamGameParser.ParserCore.DataClass;
 
 using System.Text.Json.Serialization;
 
-public class GameContextResponse
+public class GameContextResponse : BaseRootElement
 {
     [JsonPropertyName("data")]
     public GameData? Data { get; set; }
-    
-    [JsonPropertyName("success")]
-    public bool Success { get; set; }
 }
 
 public class GameData
