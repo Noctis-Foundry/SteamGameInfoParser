@@ -24,7 +24,7 @@ public class GetSteamAppList : IDisposable
         _httpClient = new HttpClient();
         int iter = 0;
 
-        while (haveMoreApps && iter < MaximumIterationCount)
+        while (haveMoreApps && iter < MaximumIterationCount) //TODO Fix replaced file
         {
             try
             {
