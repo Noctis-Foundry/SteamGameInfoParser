@@ -2,6 +2,7 @@ using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text.Json;
 using SteamGameParser.ParserCore.DataClass;
+using SteamGameParser.ParserCore.PathService;
 
 namespace SteamGameParser.ParserCore;
 
@@ -13,7 +14,7 @@ public class GetSteamAppList : IDisposable
     
     public async Task GetAppList()
     {
-        var filePath = PathManager.GetAppIdJson();
+        var filePath = PathManager.GetFilePath(FileType.AppIdListFile);
 
         var fileRoot = await CreateMainRootShort(filePath);
         
@@ -95,8 +96,11 @@ public class GetSteamAppList : IDisposable
         mainRoot.Response.LastAppId = lastId;
         foreach (var rootShort in _parsedRoots)
         {
-            if (rootShort.Response != null && rootShort.Response.Apps.Count > 0) 
+            if (rootShort.Response != null && rootShort.Response.Apps.Count > 0)
+            {
                 mainRoot.Response.Apps.AddRange(rootShort.Response.Apps);
+            }
+                
         }
 
         var option = new JsonSerializerOptions
@@ -104,9 +108,9 @@ public class GetSteamAppList : IDisposable
             WriteIndented = true,
             PropertyNameCaseInsensitive = true
         };
-
+        
         var json = JsonSerializer.Serialize(mainRoot, option);
-        await File.WriteAllTextAsync(PathManager.GetAppIdJson(), json);
+        await File.WriteAllTextAsync(PathManager.GetFilePath(FileType.AppIdListFile), json);
     }
 
     private async Task<RootShort?> CreateMainRootShort(string filePath)

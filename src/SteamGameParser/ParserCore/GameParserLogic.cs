@@ -1,17 +1,20 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using SteamGameParser.ParserCore.DataClass;
+using SteamGameParser.ParserCore.PathService;
 
 namespace SteamGameParser.ParserCore;
 
-public class GameParserLogic 
+public class GameParserLogic
 {
     private readonly HttpClient _client = new();
     private const int RateLimit = 3;
-    private const int IntervalMs = 500;
-    
+    private const int IntervalMs = 1000;
+    private const int SavedLastAppIdInterval = 100;
+
     public async Task StartParsing()
     {
-        var appIdList = File.OpenRead(PathManager.GetAppIdJson());
+        var appIdList = File.OpenRead(PathManager.GetFilePath(FileType.AppIdListFile));
 
         if (appIdList.Length <= 0)
         {
@@ -25,6 +28,7 @@ public class GameParserLogic
             Console.Error.WriteLine("Failed to parse response");
             return;
         }
+
         if (!response.TryGetProperty("apps", out var apps) || apps.ValueKind != JsonValueKind.Array)
         {
             Console.Error.WriteLine("Failed to parse apps");
@@ -32,78 +36,128 @@ public class GameParserLogic
         }
 
         var appArray = apps.EnumerateArray();
-        
-        await using var fileStream = File.Create(PathManager.GetAppInfoJson());
-        await using var writer = new Utf8JsonWriter(fileStream, new JsonWriterOptions{ Indented = false});
 
-        int startId = StartParserId();
-        int lastAppId = 0;
+        (string path, bool isTemp) = PathManager.GetAppInfoFilePath(FileType.AppsInfoFile);
+
+        int lastAppId = StartParserId();
+        int savedLastAppId = 0;
         
-        writer.WriteStartArray();
-        
-        foreach (var app in appArray)
+        try
         {
-            int rate = 0;
-            bool isCompleted = false;
-            
-            while (rate < RateLimit || !isCompleted)
+            using (var fileStream = File.Create(path))
+            using (var writer = new Utf8JsonWriter(fileStream, new JsonWriterOptions { Indented = true }))
             {
-                var appId = app.GetProperty("appId").GetInt32();
-                var appName = app.GetProperty("name").GetString();
-                
-                Console.WriteLine($"Parsing {appName} ({appId})");
-                Console.WriteLine($"Rate: {rate}");
-                
-                lastAppId = appId;
+                writer.WriteStartArray();
 
-                var apiUrl = ApiUrlBuilder.GetSteamAppIdUrl(SteamApiType.GameInfo, appId);
-                var json = await _client.GetStreamAsync(apiUrl);
-
-                var jsonOptions = new JsonSerializerOptions
+                foreach (var app in appArray)
                 {
-                    PropertyNameCaseInsensitive = true
-                };
-            
-                var gameInfo = await JsonSerializer.DeserializeAsync<GameContextResponse>(json, jsonOptions);
+                    int rate = 0;
+                    bool isCompleted = false;
+                    savedLastAppId++;
 
-                if (gameInfo is not {IsSuccess: false})
-                {
-                    rate++;
-                    await Task.Delay(IntervalMs);
-                    continue;
+                    var appId = app.GetProperty("appid").GetInt32();
+                    var appName = app.GetProperty("name").GetString();
+                    Console.WriteLine("-------------------------------------------------------------");
+                    Console.WriteLine($"Parsing {appName} ({appId}); Rate {rate}");
+
+                    if (appId < lastAppId)
+                    {
+                        Console.WriteLine("Game info is already");
+                        continue;
+                    }
+
+                    lastAppId = appId;
+
+                    while (rate < RateLimit && !isCompleted)
+                    {
+                        var apiUrl = ApiUrlBuilder.GetSteamAppIdUrl(SteamApiType.GameInfo, appId);
+                        var json = await _client.GetStreamAsync(apiUrl);
+
+                        var jsonOptions = new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true,
+                            WriteIndented = true,
+                            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                        };
+
+                        var gameInfo = await JsonSerializer.DeserializeAsync<GameContextResponse>(json, jsonOptions);
+
+                        if (gameInfo is not { IsSuccess: true })
+                        {
+                            rate++;
+                            Console.WriteLine($"Parsing retreat in {appId}");
+                            await Task.Delay(IntervalMs);
+                            continue;
+                        }
+
+                        JsonSerializer.Serialize(writer, gameInfo, jsonOptions);
+
+                        if (writer.BytesPending > 64 * 1024)
+                        {
+                            await writer.FlushAsync();
+                        }
+
+                        isCompleted = true;
+                        Console.WriteLine($"Parsing {appName} completed");
+                        await Task.Delay(IntervalMs);
+                    }
+
+                    if (savedLastAppId % SavedLastAppIdInterval == 0)
+                    {
+                        SaveLastAppId(lastAppId);
+                    }
                 }
-            
-                JsonSerializer.Serialize(writer, gameInfo, jsonOptions);
-                
-                if (writer.BytesPending > 64 * 1024)
-                {
-                    await writer.FlushAsync();
-                }
-                
-                isCompleted = true;
-                Console.WriteLine($"Parsing {appName}:{appId} completed");
-                await Task.Delay(IntervalMs);
+
+                writer.WriteEndArray();
+                await writer.FlushAsync();
             }
-        }
-        
-        writer.WriteEndArray();
 
-        var lastAppIdInfo = new LastAppIdInfo(lastAppId);
-        var jsonLastId = JsonSerializer.Serialize(lastAppIdInfo, new JsonSerializerOptions{ PropertyNameCaseInsensitive = true, WriteIndented = true});
-        await File.WriteAllTextAsync(PathManager.GetLastAppidJson(), jsonLastId);
+            if (isTemp)
+                OverwriteFile(path, PathManager.GetFilePath(FileType.AppsInfoFile));
+
+            SaveLastAppId(lastAppId);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            
+            if (isTemp)
+                OverwriteFile(path, PathManager.GetFilePath(FileType.AppsInfoFile));
+
+            SaveLastAppId(lastAppId);
+            
+            throw ;
+        }
     }
 
     private int StartParserId()
     {
-        if (!File.Exists(PathManager.GetLastAppidJson()))
+        var filePath = PathManager.GetFilePath(FileType.LastAppIdFile);
+
+        if (!File.Exists(filePath))
             return 0;
-        
-        var json = File.ReadAllText(PathManager.GetLastAppidJson());
-        var lastAppid = JsonSerializer.Deserialize<LastAppIdInfo>(json, new JsonSerializerOptions{ PropertyNameCaseInsensitive = true });
+
+        var json = File.ReadAllText(filePath);
+        var lastAppid =
+            JsonSerializer.Deserialize<LastAppIdInfo>(json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
         if (lastAppid == null)
             return 0;
 
         return lastAppid.LastAppId;
+    }
+
+    private void OverwriteFile(string tempPath, string targetPath)
+    {
+        File.Move(tempPath, targetPath, overwrite: true);
+    }
+
+    private void SaveLastAppId(int lastAppid)
+    {
+        var lastAppIdInfo = new LastAppIdInfo(lastAppid);
+        var jsonLastId = JsonSerializer.Serialize(lastAppIdInfo,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true, WriteIndented = true });
+        File.WriteAllText(PathManager.GetFilePath(FileType.LastAppIdFile), jsonLastId);
     }
 }

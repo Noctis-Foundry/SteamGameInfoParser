@@ -1,0 +1,10 @@
+{
+  "data": {
+    "paths": {
+      "path_game_info": "/var/www/challange_runner_parser/app_infos.json",
+      "path_game_info_temp": "/var/www/challange_runner_parser/app_infos_temp.json",
+      "path_game_app_id_list": "/var/www/challange_runner_parser/apps_ids.json",
+      "path_game_app_id_last": "/var/www/challange_runner_parser/last_app_id.json"
+    }
+  }
+}

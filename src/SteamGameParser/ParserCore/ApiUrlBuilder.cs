@@ -5,7 +5,7 @@ namespace SteamGameParser.ParserCore;
 
 public static class ApiUrlBuilder
 {
-    private const string SteamLocalApiUrl = "https://localhost:5000/steamapi/v0001/";
+    // private const string SteamLocalApiUrl = "https://localhost:5000/steamapi/v0001/";
     private const string SteamDomainApiUrl = "https://api.arocka.site/steam/v0001/";
 
     // https://api.arocka.site/steam/v0001/appidlist?appId=225&timeout=10
@@ -23,7 +23,7 @@ public static class ApiUrlBuilder
         if (string.IsNullOrEmpty(apiPath))
             return "Unknown api type";
 
-        var apiUrl = Debugger.IsAttached ? SteamDomainApiUrl : SteamLocalApiUrl;
+        var apiUrl = SteamDomainApiUrl;
         
         var url = $"{apiUrl}{apiPath}?appId={appid}";
         Console.WriteLine($"Url: {url}");
