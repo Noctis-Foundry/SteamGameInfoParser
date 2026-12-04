@@ -86,6 +86,7 @@ public class GameParserLogic
                         {
                             rate++;
                             Console.WriteLine($"Parsing retreat in {appId}");
+                            Console.WriteLine($"Error: {gameInfo?.Error}. Status code: {gameInfo?.StatusCode}");
                             await Task.Delay(IntervalMs);
                             continue;
                         }
