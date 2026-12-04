@@ -1,0 +1,22 @@
+{
+  "data": {
+    "paths": [
+      {
+        "path_type": "GameInfo",
+        "path": "app_infos.ndjson"
+      },
+      {
+        "path_type": "GameAppIdList",
+        "path": "apps_ids.json"
+      },
+      {
+        "path_type": "LastAppId",
+        "path": "last_app_id.json"
+      },
+      {
+        "path_type": "ByteIndexBinary",
+        "path": "byte_index.idx"
+      }
+    ]
+  }
+}
