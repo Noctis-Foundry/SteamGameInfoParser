@@ -135,15 +135,22 @@ public class GameParserLogic
         var filePath = PathManager.GetFilePath(FileType.LastAppIdFile);
 
         if (!File.Exists(filePath))
+        {
+            Console.WriteLine("File with last appId not found");
             return 0;
-
+        }
+        
         var json = File.ReadAllText(filePath);
+        
         var lastAppid =
             JsonSerializer.Deserialize<LastAppIdInfo>(json,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
+        
         if (lastAppid == null)
+        {
+            Console.WriteLine("Last appId info is null");
             return 0;
+        }
 
         return lastAppid.LastAppId;
     }

@@ -53,7 +53,7 @@ public class GetSteamAppList : IDisposable
                 iter++;
 
                 Console.WriteLine($"Last id:  {lastId}. Root positions: {_parsedRoots.Count}");
-                await SaveResult(lastId);
+                await SaveResult(lastId, fileRoot);
             }
             catch (Exception e)
             {
@@ -87,18 +87,18 @@ public class GetSteamAppList : IDisposable
 
     } //Creating 
 
-    private async Task SaveResult(int lastId)
+    private async Task SaveResult(int lastId, RootShort? fileRoot)
     {
-        var mainRoot = new RootShort();
-        mainRoot.Response = new ResponseShort();
-        mainRoot.Response.Apps = new List<AppShort>();
-        mainRoot.Response.HaveMoreResults = false;
-        mainRoot.Response.LastAppId = lastId;
+        fileRoot ??= new RootShort();
+        fileRoot.Response ??= new ResponseShort();
+        fileRoot.Response.HaveMoreResults = false;
+        fileRoot.Response.LastAppId = lastId;
+        
         foreach (var rootShort in _parsedRoots)
         {
             if (rootShort.Response != null && rootShort.Response.Apps.Count > 0)
             {
-                mainRoot.Response.Apps.AddRange(rootShort.Response.Apps);
+                fileRoot.Response.Apps.AddRange(rootShort.Response.Apps);
             }
                 
         }
@@ -109,7 +109,7 @@ public class GetSteamAppList : IDisposable
             PropertyNameCaseInsensitive = true
         };
         
-        var json = JsonSerializer.Serialize(mainRoot, option);
+        var json = JsonSerializer.Serialize(fileRoot, option);
         await File.WriteAllTextAsync(PathManager.GetFilePath(FileType.AppIdListFile), json);
     }
 
