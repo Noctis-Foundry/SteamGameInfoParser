@@ -10,6 +10,7 @@ public class GameParserLogic
     private readonly HttpClient _client = new();
     private const int RateLimit = 3;
     private const int IntervalMs = 1000;
+    private const int Interval42Ms = 15000;
     private const int SavedLastAppIdInterval = 100;
 
     public async Task StartParsing()
@@ -37,7 +38,7 @@ public class GameParserLogic
 
         var appArray = apps.EnumerateArray();
 
-        (string path, bool isTemp) = PathManager.GetAppInfoFilePath(FileType.AppsInfoFile);
+        string path = PathManager.GetFilePath(FileType.AppsInfoFile);
 
         int lastAppId = StartParserId();
         int savedLastAppId = 0;
@@ -60,7 +61,7 @@ public class GameParserLogic
                     Console.WriteLine("-------------------------------------------------------------");
                     Console.WriteLine($"Parsing {appName} ({appId}); Rate {rate}");
 
-                    if (appId < lastAppId)
+                    if (appId <= lastAppId)
                     {
                         Console.WriteLine("Game info is already");
                         continue;
@@ -113,17 +114,11 @@ public class GameParserLogic
                 await writer.FlushAsync();
             }
 
-            if (isTemp)
-                OverwriteFile(path, PathManager.GetFilePath(FileType.AppsInfoFile));
-
             SaveLastAppId(lastAppId);
         }
         catch (Exception e)
         {
             Console.WriteLine(e.Message);
-            
-            if (isTemp)
-                OverwriteFile(path, PathManager.GetFilePath(FileType.AppsInfoFile));
 
             SaveLastAppId(lastAppId);
             
@@ -134,7 +129,7 @@ public class GameParserLogic
     private int StartParserId()
     {
         var filePath = PathManager.GetFilePath(FileType.LastAppIdFile);
-
+        
         if (!File.Exists(filePath))
         {
             Console.WriteLine("File with last appId not found");
@@ -154,11 +149,6 @@ public class GameParserLogic
         }
 
         return lastAppid.LastAppId;
-    }
-
-    private void OverwriteFile(string tempPath, string targetPath)
-    {
-        File.Move(tempPath, targetPath, overwrite: true);
     }
 
     private void SaveLastAppId(int lastAppid)
