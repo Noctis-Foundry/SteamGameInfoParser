@@ -67,6 +67,7 @@ public static class PathManager
         _paths[FileType.AppIdListFile] = string.IsNullOrEmpty(paths.GameAppIdArrayPath) ? "" : paths.GameAppIdArrayPath;
         _paths[FileType.AppsInfoFile] = string.IsNullOrEmpty(paths.GameInfoPath) ? "" : paths.GameInfoPath;
         _paths[FileType.LastAppIdFile] = string.IsNullOrEmpty(paths.GameLastAppIdPath) ? "" : paths.GameLastAppIdPath;
+        _paths[FileType.AppsInfoTempFile] = string.IsNullOrEmpty(paths.GameInfoTempPath) ? "" : paths.GameInfoTempPath;
         
         _isInitialized = true;
     }
