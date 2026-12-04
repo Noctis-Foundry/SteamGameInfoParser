@@ -31,6 +31,24 @@ public static class PathManager
         return path;
     }
 
+    public static (string path, bool isTemp) GetAppInfoFilePath(FileType fileType)
+    {
+        if (!_isInitialized)
+            InitializePathDictionary();
+        
+        var path = Debugger.IsAttached ? _basePaths[fileType] : _paths[fileType];
+
+        if (fileType == FileType.AppsInfoFile && File.Exists(path))
+        {
+            var tempPath = Debugger.IsAttached ? _basePaths[FileType.AppsInfoTempFile] : _paths[FileType.AppsInfoTempFile];
+            Console.WriteLine($"Return temp file");
+            return (tempPath, true);
+        }
+        
+        Console.WriteLine($"Return normal file");
+        return (path, false);
+    }
+
     private static void InitializePathDictionary()
     {
         var pathsFile = Path.Combine(_assetsDirectory, _fileNameWithPaths);
