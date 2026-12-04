@@ -14,7 +14,7 @@ public class GetSteamAppList : IDisposable
     
     public async Task GetAppList()
     {
-        var filePath = PathManager.GetFilePath(FileType.AppIdListFile);
+        var filePath = PathManager.GetFilePath(FileType.GameAppidList);
 
         var fileRoot = await CreateMainRootShort(filePath);
         
@@ -110,7 +110,7 @@ public class GetSteamAppList : IDisposable
         };
         
         var json = JsonSerializer.Serialize(fileRoot, option);
-        await File.WriteAllTextAsync(PathManager.GetFilePath(FileType.AppIdListFile), json);
+        await File.WriteAllTextAsync(PathManager.GetFilePath(FileType.GameAppidList), json);
     }
 
     private async Task<RootShort?> CreateMainRootShort(string filePath)
