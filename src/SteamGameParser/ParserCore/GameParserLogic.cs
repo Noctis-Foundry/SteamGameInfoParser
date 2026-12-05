@@ -45,30 +45,44 @@ public class GameParserLogic
 
                 while (rate < RateLimit && !isCompleted)
                 {
-                    var apiUrl = ApiUrlBuilder.GetSteamAppIdUrl(SteamApiType.GameInfo, appId);
-                    var json = await _client.GetStreamAsync(apiUrl);
-                    
-                    var gameInfo = await JsonSerializer.DeserializeAsync<GameContextResponse>(json, CreateSerializerOptions());
-
-                    if (!await CheckCorrectData(gameInfo, appId))
+                    try
                     {
-                        rate++;
-                        continue;
+                        var apiUrl = ApiUrlBuilder.GetSteamAppIdUrl(SteamApiType.GameInfo, appId);
+                        var json = await _client.GetStreamAsync(apiUrl);
+
+                        var gameInfo =
+                            await JsonSerializer.DeserializeAsync<GameContextResponse>(json, CreateSerializerOptions());
+
+                        if (!await CheckCorrectData(gameInfo, appId))
+                        {
+                            rate++;
+                            continue;
+                        }
+
+                        indexWriter.Write(dataStream.Position);
+                        await JsonSerializer.SerializeAsync(dataStream, gameInfo);
+                        await dataStream.WriteAsync("\n"u8.ToArray());
+
+                        if (_processed % FlashStreamInterval == 0)
+                        {
+                            indexWriter.Flush();
+                            await dataStream.FlushAsync();
+                        }
+
+                        isCompleted = true;
+                        Console.WriteLine($"Parsing {appName} completed");
+                        await Task.Delay(IntervalMs);
                     }
-
-                    indexWriter.Write(dataStream.Position);
-                    await JsonSerializer.SerializeAsync(dataStream, gameInfo);
-                    await dataStream.WriteAsync("\n"u8.ToArray());
-
-                    if (_processed % FlashStreamInterval == 0)
+                    catch (HttpRequestException e)
                     {
-                        indexWriter.Flush();
-                        await dataStream.FlushAsync();
+                        Console.WriteLine($"Http request exception {e.Message}");
+                        await FlushStreams(indexWriter, dataStream);
                     }
-                    
-                    isCompleted = true;
-                    Console.WriteLine($"Parsing {appName} completed");
-                    await Task.Delay(IntervalMs);
+                    catch (Exception e)
+                    {
+                        Console.WriteLine($"Exception: {e.Message}");
+                        await FlushStreams(indexWriter, dataStream);
+                    }
                 }
 
                 if (_processed % SavedLastIdInterval == 0)
@@ -81,6 +95,12 @@ public class GameParserLogic
         SaveLastAppId();
     }
 
+    private async Task FlushStreams(BinaryWriter idxWriter, FileStream dataStream)
+    {
+        idxWriter.Flush();
+        await dataStream.FlushAsync();
+    }
+    
     private async Task<bool> CheckCorrectData(GameContextResponse? gameInfo, int appId)
     {
         if (gameInfo is { IsSuccess: true })
